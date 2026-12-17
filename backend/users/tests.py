@@ -51,7 +51,7 @@ class UserModelTests(TestCase):
     def test_email_required(self):
         """Test that email is required."""
         data = self.user_data.copy()
-        data.pop('email')
+        data['email'] = ''
         with self.assertRaises(ValueError):
             User.objects.create_user(**data)
 

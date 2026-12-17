@@ -50,33 +50,9 @@ class UserSerializer(serializers.ModelSerializer):
         )
 
 
-class UserCreateSerializer(serializers.ModelSerializer):
-    """Serializer for user registration."""
-
-    password = serializers.CharField(write_only=True)
-    confirm_password = serializers.CharField(write_only=True)
+class AgentSerializer(serializers.ModelSerializer):
+    """What anyone may see about a person: no email, phone number or addresses."""
 
     class Meta:
         model = User
-        fields = [
-            "email",
-            "password",
-            "confirm_password",
-            "first_name",
-            "last_name",
-            "phone_number",
-        ]
-
-    def validate(self, attrs):
-        """Validate password match."""
-        if attrs["password"] != attrs.pop("confirm_password"):
-            raise serializers.ValidationError({"password": "Passwords don't match"})
-        return attrs
-
-    def create(self, validated_data):
-        """Create a new user."""
-        password = validated_data.pop("password")
-        user = User(**validated_data)
-        user.set_password(password)
-        user.save()
-        return user
+        fields = ["id", "first_name", "last_name", "profile_picture", "bio", "is_agent", "brokerage"]

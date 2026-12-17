@@ -6,7 +6,6 @@ from rest_framework import viewsets, permissions, filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
-from django.db.models import Q
 from .models import (
     Property,
     PropertyType,
@@ -34,7 +33,9 @@ from .filters import PropertyFilter
 class PropertyViewSet(viewsets.ModelViewSet):
     """API endpoint for properties."""
 
-    queryset = Property.objects.all()
+    queryset = Property.objects.select_related(
+        "property_type", "listed_by"
+    ).prefetch_related("images")
     permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsOwnerOrReadOnly]
     filter_backends = [
         DjangoFilterBackend,
@@ -46,6 +47,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
         "title",
         "description",
         "address_line1",
+        "address_line2",
         "city",
         "state",
         "zip_code",
@@ -116,7 +118,11 @@ class PropertyViewSet(viewsets.ModelViewSet):
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=True, methods=["post"])
+    @action(
+        detail=True,
+        methods=["post"],
+        permission_classes=[permissions.IsAuthenticated],
+    )
     def add_review(self, request, pk=None):
         """Add a review to a property."""
         property_instance = self.get_object()
@@ -169,6 +175,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
         map_data = []
         for property_obj in queryset:
+            image = property_obj.primary_image
             map_data.append(
                 {
                     "id": property_obj.id,
@@ -176,17 +183,18 @@ class PropertyViewSet(viewsets.ModelViewSet):
                     "price": float(property_obj.price),
                     "latitude": property_obj.latitude,
                     "longitude": property_obj.longitude,
-                    "address": property_obj.get_full_address(),
+                    "address_line1": property_obj.address_line1,
+                    "address_line2": property_obj.address_line2,
+                    "city": property_obj.city,
+                    "state": property_obj.state,
                     "property_type": property_obj.property_type.name,
                     "bedrooms": property_obj.bedrooms,
                     "bathrooms": float(property_obj.bathrooms),
                     "square_feet": property_obj.square_feet,
                     "listing_type": property_obj.listing_type,
                     "status": property_obj.status,
-                    "primary_image": property_obj.images.filter(is_primary=True)
-                    .first()
-                    .image.url
-                    if property_obj.images.filter(is_primary=True).exists()
+                    "primary_image": request.build_absolute_uri(image.url)
+                    if image
                     else None,
                 }
             )
@@ -197,7 +205,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
 class PropertyTypeViewSet(viewsets.ReadOnlyModelViewSet):
     """API endpoint for property types."""
 
-    queryset = PropertyType.objects.all()
+    queryset = PropertyType.objects.order_by("name")
     serializer_class = PropertyTypeSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
 
@@ -205,7 +213,7 @@ class PropertyTypeViewSet(viewsets.ReadOnlyModelViewSet):
 class FeatureViewSet(viewsets.ReadOnlyModelViewSet):
     """API endpoint for features."""
 
-    queryset = Feature.objects.all()
+    queryset = Feature.objects.order_by("name")
     serializer_class = FeatureSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
     filter_backends = [filters.SearchFilter, DjangoFilterBackend]

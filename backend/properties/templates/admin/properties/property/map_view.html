@@ -58,7 +58,7 @@
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
-        background-color: rgba(255, 255, 255, 0.9);
+        background-color: var(--body-bg);
         padding: 10px 20px;
         border-radius: 5px;
         box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
@@ -68,7 +68,7 @@
     }
 
     .property-item {
-        border: 1px solid #ddd;
+        border: 1px solid var(--hairline-color);
         border-radius: 4px;
         padding: 10px;
         margin-bottom: 10px;
@@ -77,11 +77,11 @@
     }
 
     .property-item:hover {
-        background-color: #f5f5f5;
+        background-color: var(--darkened-bg);
     }
 
     .property-item.active {
-        background-color: #e8f4f8;
+        background-color: var(--selected-bg);
         border-color: #79aec8;
     }
 
@@ -91,7 +91,7 @@
     }
 
     .property-address {
-        color: #666;
+        color: var(--body-quiet-color);
         font-size: 0.9em;
         margin-bottom: 5px;
     }
@@ -105,7 +105,7 @@
 
     .property-price {
         font-weight: bold;
-        color: #417690;
+        color: var(--link-fg);
     }
 
     .status-available {
@@ -121,7 +121,7 @@
     }
 
     .filters {
-        background-color: #f8f8f8;
+        background-color: var(--darkened-bg);
         padding: 15px;
         border-radius: 4px;
         margin-bottom: 20px;
@@ -165,11 +165,11 @@
                     <label for="status">Status:</label>
                     <select id="status" name="status" class="form-control">
                         <option value="">All</option>
-                        <option value="available" {% if filters.status=='available' %}selected{% endif %}>Available
+                        <option value="available" {% if filters.status == 'available' %}selected{% endif %}>Available
                         </option>
-                        <option value="pending" {% if filters.status=='pending' %}selected{% endif %}>Pending</option>
-                        <option value="sold" {% if filters.status=='sold' %}selected{% endif %}>Sold</option>
-                        <option value="off_market" {% if filters.status=='off_market' %}selected{% endif %}>Off Market
+                        <option value="pending" {% if filters.status == 'pending' %}selected{% endif %}>Pending</option>
+                        <option value="sold" {% if filters.status == 'sold' %}selected{% endif %}>Sold</option>
+                        <option value="off_market" {% if filters.status == 'off_market' %}selected{% endif %}>Off Market
                         </option>
                     </select>
                 </div>
@@ -177,9 +177,9 @@
                     <label for="listing_type">Listing Type:</label>
                     <select id="listing_type" name="listing_type" class="form-control">
                         <option value="">All</option>
-                        <option value="sale" {% if filters.listing_type=='sale' %}selected{% endif %}>For Sale</option>
-                        <option value="rent" {% if filters.listing_type=='rent' %}selected{% endif %}>For Rent</option>
-                        <option value="both" {% if filters.listing_type=='both' %}selected{% endif %}>For Sale & Rent
+                        <option value="sale" {% if filters.listing_type == 'sale' %}selected{% endif %}>For Sale</option>
+                        <option value="rent" {% if filters.listing_type == 'rent' %}selected{% endif %}>For Rent</option>
+                        <option value="both" {% if filters.listing_type == 'both' %}selected{% endif %}>For Sale & Rent
                         </option>
                     </select>
                 </div>
@@ -225,6 +225,7 @@
 
     <div class="row">
         <div class="col-md-8">
+            {% if not mapbox_access_token %}<p>Set MAPBOX_ACCESS_TOKEN to see the map.</p>{% endif %}
             <div id="map" style="width: 100%; height: 700px; border: 1px solid #ddd;"></div>
         </div>
         <div class="col-md-4">
@@ -234,12 +235,11 @@
                 <div class="property-item" data-id="{{ property.id }}" data-lat="{{ property.latitude|default:'0' }}"
                     data-lng="{{ property.longitude|default:'0' }}">
                     <div class="property-title">{{ property.title }}</div>
-                    <div class="property-address">{{ property.address_line1 }}, {{ property.city }}, {{ property.state
-                        }}</div>
+                    <div class="property-address">{{ property.address_line1 }}, {{ property.city }}, {{ property.state }}</div>
                     <div class="property-details">
                         <span>{{ property.bedrooms }} bd | {{ property.bathrooms }} ba | {{ property.square_feet }}
                             sqft</span>
-                        <span class="property-price">${{ property.price|floatformat:0|intcomma }}</span>
+                        <span class="property-price">&#8358;{{ property.price|floatformat:0|intcomma }}</span>
                     </div>
                     <div class="property-status">
                         <span class="status-{{ property.status }}">{{ property.get_status_display }}</span>
@@ -255,153 +255,62 @@
 </div>
 {% endblock %}
 
-{% block extrajs %}
+{% block footer %}
+{{ block.super }}
+{{ property_data|json_script:"property-data" }}
 <script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
 <script>
-    // Debugging helper function
-    function debug(message) {
-        console.log(message);
-        // Optionally add visual debug info to the page
-        // var debugDiv = document.getElementById('debug-info');
-        // if (debugDiv) debugDiv.innerHTML += '<p>' + message + '</p>';
+    const properties = JSON.parse(document.getElementById('property-data').textContent);
+    const items = document.querySelectorAll('.property-item');
+    mapboxgl.accessToken = '{{ mapbox_access_token|escapejs }}';
+    const map = new mapboxgl.Map({
+        container: 'map',
+        style: 'mapbox://styles/mapbox/streets-v12',
+        center: [8.6753, 9.0820],
+        zoom: 5,
+    });
+    map.addControl(new mapboxgl.NavigationControl());
+
+    function popupContent(property) {
+        const box = document.createElement('div');
+        const title = document.createElement('a');
+        title.href = `../${property.id}/change/`;
+        title.textContent = property.title;
+        const details = document.createElement('div');
+        details.textContent = `${property.address_line1}, ${property.city}: \u20A6${property.price.toLocaleString()}`;
+        box.append(title, details);
+        return box;
     }
 
-    debug("Map view script loading (Mapbox)...");
+    function highlight(id) {
+        items.forEach((item) => {
+            const active = Number(item.dataset.id) === id;
+            item.classList.toggle('active', active);
+            if (active) item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+    }
 
-    // Wait a bit to ensure DOM is ready
-    setTimeout(function () {
-        try {
-            debug("Initializing map...");
+    const markers = {};
+    const bounds = new mapboxgl.LngLatBounds();
+    for (const property of properties) {
+        const position = [property.longitude, property.latitude];
+        const popup = new mapboxgl.Popup({ offset: 24 }).setDOMContent(popupContent(property));
+        const marker = new mapboxgl.Marker({ color: '#e11d48' }).setLngLat(position).setPopup(popup).addTo(map);
+        marker.getElement().addEventListener('click', () => highlight(property.id));
+        markers[property.id] = marker;
+        bounds.extend(position);
+    }
+    if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 40, maxZoom: 14, animate: false });
 
-            // Make sure the map container exists
-            var mapContainer = document.getElementById('map');
-            if (!mapContainer) {
-                console.error("Map container not found!");
-                return;
-            }
-            debug("Map container found with dimensions: " + mapContainer.clientWidth + "x" + mapContainer.clientHeight);
-
-            // Initialize Mapbox map
-            if (!('{{ mapbox_access_token|default:"" }}')) {
-                mapContainer.innerHTML = '<div style="padding: 20px; background-color: #fff3cd; color: #664d03; text-align: center;"><h3>Mapbox token missing</h3><p>Set MAPBOX_ACCESS_TOKEN in backend environment.</p></div>';
-                return;
-            }
-
-            mapboxgl.accessToken = '{{ mapbox_access_token|default:"" }}';
-            var styleUrl = '{{ mapbox_style|default:"mapbox://styles/mapbox/streets-v12" }}';
-            var map = new mapboxgl.Map({
-                container: 'map',
-                style: styleUrl,
-                center: [-98.5795, 39.8283],
-                zoom: 4
-            });
-            debug("Map initialized");
-
-            var markers = {};
-            var properties = [];
-            var bounds = new mapboxgl.LngLatBounds();
-            var hasValidProperties = false;
-
-            try {
-                var propertiesJson = '{{ properties_json|escapejs }}';
-                properties = JSON.parse(propertiesJson);
-                debug("Properties JSON parsed successfully. Found " + properties.length + " properties");
-            } catch (e) {
-                console.error("Error parsing properties JSON:", e);
-                debug("Error parsing properties JSON: " + e.message);
-                properties = [];
-            }
-
-            // Add property markers
-            properties.forEach(function (property) {
-                try {
-                    if (property.latitude && property.longitude) {
-                        hasValidProperties = true;
-                        var el = document.createElement('div');
-                        el.style.background = '#e11d48';
-                        el.style.width = '12px';
-                        el.style.height = '12px';
-                        el.style.borderRadius = '50%';
-                        el.style.boxShadow = '0 0 0 2px white';
-
-                        var marker = new mapboxgl.Marker(el)
-                            .setLngLat([property.longitude, property.latitude])
-                            .setPopup(new mapboxgl.Popup({ offset: 16 }).setHTML(
-                                '<strong>' + property.title + '</strong><br>' +
-                                property.address_line1 + ', ' + property.city + ', ' + property.state + '<br>' +
-                                property.bedrooms + ' bd | ' + property.bathrooms + ' ba | ' + property.square_feet + ' sqft<br>' +
-                                '<strong>$' + Number(property.price).toLocaleString() + '</strong><br>' +
-                                '<a href="/admin/properties/property/' + property.id + '/change/" target="_blank">Edit Property</a>'
-                            ))
-                            .addTo(map);
-
-                        markers[property.id] = marker;
-                        bounds.extend([property.longitude, property.latitude]);
-
-                        marker.getElement().addEventListener('click', function () {
-                            highlightProperty(property.id);
-                        });
-                    }
-                } catch (err) {
-                    console.error("Error adding marker for property ID " + property.id + ":", err);
-                    debug("Error adding marker for property " + property.id + ": " + err.message);
-                }
-            });
-
-            if (hasValidProperties && !bounds.isEmpty()) {
-                map.fitBounds(bounds, { padding: 40, maxZoom: 14 });
-                debug("Map bounds adjusted to show all properties");
-            } else {
-                debug("No valid properties found");
-            }
-
-            // Property list click handler
-            document.querySelectorAll('.property-item').forEach(function (item) {
-                item.addEventListener('click', function () {
-                    var propertyId = parseInt(this.dataset.id);
-                    var marker = markers[propertyId];
-
-                    if (marker) {
-                        var ll = marker.getLngLat();
-                        map.flyTo({ center: ll, zoom: 14 });
-                        marker.togglePopup();
-                        highlightProperty(propertyId);
-                    }
-                });
-            });
-
-            // Highlight selected property
-            function highlightProperty(propertyId) {
-                document.querySelectorAll('.property-item').forEach(function (item) {
-                    item.classList.remove('active');
-                    if (parseInt(item.dataset.id) === propertyId) {
-                        item.classList.add('active');
-                        item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                    }
-                });
-            }
-
-            // Clear filters button
-            var clearFiltersBtn = document.getElementById('clear-filters');
-            if (clearFiltersBtn) {
-                clearFiltersBtn.addEventListener('click', function () {
-                    document.getElementById('filter-form').reset();
-                    document.getElementById('filter-form').submit();
-                });
-            }
-
-            debug("Map setup completed successfully");
-
-        } catch (err) {
-            console.error("Error in map initialization:", err);
-            var mapElement = document.getElementById('map');
-            if (mapElement) {
-                mapElement.innerHTML = '<div style="padding: 20px; background-color: #ffeeee; color: #cc0000; text-align: center;">' +
-                    '<h3>Error initializing map</h3>' +
-                    '<p>' + err.message + '</p>' +
-                    '</div>';
-            }
-        }
-    }, 500); // Small delay to ensure DOM is fully ready
+    items.forEach((item) => item.addEventListener('click', () => {
+        const id = Number(item.dataset.id);
+        if (!markers[id]) return;
+        map.flyTo({ center: markers[id].getLngLat(), zoom: 14 });
+        markers[id].togglePopup();
+        highlight(id);
+    }));
+    document.getElementById('clear-filters').addEventListener('click', () => {
+        window.location.search = '';
+    });
 </script>
 {% endblock %}
