@@ -1,4 +1,6 @@
 import Image from "next/image";
+import Link from "next/link";
+import { formatAddress, formatPrice } from "@/lib/format";
 
 export interface Property {
   id: number;
@@ -6,7 +8,10 @@ export interface Property {
   price: number;
   latitude: number;
   longitude: number;
-  address: string;
+  address_line1: string;
+  address_line2?: string;
+  city: string;
+  state: string;
   property_type: string;
   bedrooms: number;
   bathrooms: number;
@@ -17,20 +22,13 @@ export interface Property {
 }
 
 export function PopupCard({ property }: { property: Property }) {
-  const formatPrice = (price: number) =>
-    new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(price);
-
   return (
     <div style={{ minWidth: 250 }}>
       {property.primary_image && (
         <Image
           src={property.primary_image}
           alt={property.title}
+          unoptimized
           width={320}
           height={120}
           style={{
@@ -42,7 +40,14 @@ export function PopupCard({ property }: { property: Property }) {
           }}
         />
       )}
-      <h3 style={{ fontWeight: 600, fontSize: 18, marginBottom: 4 }}>
+      <h3
+        style={{
+          fontWeight: 600,
+          fontSize: 18,
+          marginBottom: 4,
+          color: "#111827", // the popup is white in dark mode too
+        }}
+      >
         {property.title}
       </h3>
       <p
@@ -54,7 +59,7 @@ export function PopupCard({ property }: { property: Property }) {
         }}
       >
         {formatPrice(property.price)}
-        {property.listing_type === "rent" ? "/month" : ""}
+        {property.listing_type === "rent" ? "/year" : ""}
       </p>
       <div style={{ fontSize: 14, color: "#6b7280", marginBottom: 8 }}>
         <p>
@@ -63,7 +68,7 @@ export function PopupCard({ property }: { property: Property }) {
         </p>
         <p style={{ textTransform: "capitalize" }}>{property.property_type}</p>
       </div>
-      <p style={{ fontSize: 14, color: "#9ca3af" }}>{property.address}</p>
+      <p style={{ fontSize: 14, color: "#6b7280" }}>{formatAddress(property)}</p>
       <div style={{ marginTop: 8 }}>
         <span
           style={{
@@ -88,10 +93,12 @@ export function PopupCard({ property }: { property: Property }) {
           {property.status.charAt(0).toUpperCase() + property.status.slice(1)}
         </span>
       </div>
-      <div style={{ marginTop: 4, fontSize: 12, color: "#9ca3af" }}>
-        Coordinates: {property.latitude.toFixed(6)},{" "}
-        {property.longitude.toFixed(6)}
-      </div>
+      <Link
+        href={`/properties/${property.id}`}
+        style={{ display: "inline-block", marginTop: 8, color: "#2563eb" }}
+      >
+        View this home
+      </Link>
     </div>
   );
 }

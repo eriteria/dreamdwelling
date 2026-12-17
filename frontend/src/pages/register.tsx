@@ -4,7 +4,7 @@ import Link from "next/link";
 import Head from "next/head";
 import Layout from "@/components/Layout";
 import { useAppDispatch, useAppSelector } from "@/app/store";
-import { register, clearAuth } from "@/features/auth/authSlice";
+import { clearError, login, register } from "@/features/auth/authSlice";
 
 export default function RegisterPage() {
   const [formData, setFormData] = useState({
@@ -14,7 +14,6 @@ export default function RegisterPage() {
     password: "",
     re_password: "",
   });
-  const [agreeTerms, setAgreeTerms] = useState(false);
 
   const dispatch = useAppDispatch();
   const router = useRouter();
@@ -29,12 +28,15 @@ export default function RegisterPage() {
     if (isAuthenticated) {
       router.push("/");
     }
+  }, [isAuthenticated, router]);
 
-    return () => {
-      // Clear any auth errors when component unmounts
-      dispatch(clearAuth());
-    };
-  }, [isAuthenticated, router, dispatch]);
+  // Forget any error when leaving the page
+  useEffect(
+    () => () => {
+      dispatch(clearError());
+    },
+    [dispatch]
+  );
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -44,7 +46,7 @@ export default function RegisterPage() {
     });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (formData.password !== formData.re_password) {
@@ -52,12 +54,10 @@ export default function RegisterPage() {
       return;
     }
 
-    if (!agreeTerms) {
-      // Handle terms not agreed error
-      return;
+    const result = await dispatch(register(formData));
+    if (register.fulfilled.match(result)) {
+      dispatch(login({ email: formData.email, password: formData.password }));
     }
-
-    dispatch(register(formData));
   };
 
   return (
@@ -208,47 +208,14 @@ export default function RegisterPage() {
                 )}
             </div>
 
-            <div className="flex items-center mb-6">
-              <input
-                id="agree-terms"
-                name="agree-terms"
-                type="checkbox"
-                checked={agreeTerms}
-                onChange={() => setAgreeTerms(!agreeTerms)}
-                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 transition-colors duration-300"
-                required
-              />
-              <label
-                htmlFor="agree-terms"
-                className="ml-2 block text-sm text-gray-700 dark:text-gray-300 transition-colors duration-300"
-              >
-                I agree to the{" "}
-                <Link
-                  href="/terms"
-                  className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 transition-colors duration-300"
-                >
-                  Terms of Service
-                </Link>{" "}
-                and{" "}
-                <Link
-                  href="/privacy"
-                  className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 transition-colors duration-300"
-                >
-                  Privacy Policy
-                </Link>
-              </label>
-            </div>
-
             <button
               type="submit"
               disabled={
                 loading ||
-                !agreeTerms ||
                 formData.password !== formData.re_password
               }
               className={`w-full py-3 px-4 rounded-md text-white font-medium transition-colors duration-300 ${
                 loading ||
-                !agreeTerms ||
                 formData.password !== formData.re_password
                   ? "bg-blue-400 cursor-not-allowed"
                   : "bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800"

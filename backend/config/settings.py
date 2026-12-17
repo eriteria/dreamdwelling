@@ -5,38 +5,32 @@ Django settings for DreamDwelling project.
 import os
 import datetime
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Load environment variables from .env file first so they're available for settings below
 load_dotenv()
 
-# On Windows, prefer explicitly adding OSGeo4W DLL directory instead of putting it on PATH
-# to avoid interfering with the Python runtime (encodings import errors).
-if os.name == "nt":
-    try:
-        # Adjust this path if your OSGeo4W is installed elsewhere
-        os.add_dll_directory(r"C:\OSGeo4W\bin")
-    except (FileNotFoundError, AttributeError):
-        # AttributeError on Python < 3.8 or if add_dll_directory not available
-        pass
-    # Help GDAL/PROJ find their data files
-    os.environ.setdefault("GDAL_DATA", r"C:\OSGeo4W\share\gdal")
-    os.environ.setdefault("PROJ_LIB", r"C:\OSGeo4W\share\proj")
-
-# Configure GeoDjango library paths
-GDAL_LIBRARY_PATH = r"C:\OSGeo4W\bin\gdal311.dll"
-GEOS_LIBRARY_PATH = r"C:\OSGeo4W\bin\geos_c.dll"
-
-# Database configuration will be set later in the file
+# GeoDjango finds GDAL and GEOS by itself on Linux and macOS. On Windows, point these
+# variables at the DLLs of your OSGeo4W installation (see the README).
+if os.environ.get("GDAL_LIBRARY_PATH"):
+    GDAL_LIBRARY_PATH = os.environ["GDAL_LIBRARY_PATH"]
+if os.environ.get("GEOS_LIBRARY_PATH"):
+    GEOS_LIBRARY_PATH = os.environ["GEOS_LIBRARY_PATH"]
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get("SECRET_KEY", "django-insecure-default-key-for-dev")
-
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get("DEBUG", "False").lower() == "true"
+
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = os.environ.get("SECRET_KEY", "")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("Set SECRET_KEY when DEBUG is off")
+    SECRET_KEY = "for-local-development-only-do-not-use-in-production"
 
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 
@@ -50,6 +44,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django.contrib.humanize",  # For template filters like intcomma, ordinal, etc.
     "django.contrib.gis",  # For geographic features
+    "django.contrib.postgres",
     # Third party apps
     "rest_framework",
     "rest_framework_gis",  # For geographic REST API
@@ -57,7 +52,6 @@ INSTALLED_APPS = [
     "djoser",  # For authentication
     "django_filters",
     "drf_yasg",  # Swagger documentation
-    "django_extensions",
     # Local apps
     "users",
     "properties",
@@ -107,8 +101,8 @@ DATABASES = {
     "default": {
         "ENGINE": "django.contrib.gis.db.backends.postgis",
         "NAME": os.environ.get("DATABASE_NAME", "dreamdwelling"),
-        "USER": os.environ.get("DATABASE_USER", "dj"),
-        "PASSWORD": os.environ.get("DATABASE_PASSWORD", "1234567890"),
+        "USER": os.environ.get("DATABASE_USER", "dreamdwelling"),
+        "PASSWORD": os.environ.get("DATABASE_PASSWORD", ""),
         "HOST": os.environ.get("DATABASE_HOST", "localhost"),
         "PORT": os.environ.get("DATABASE_PORT", "5432"),
     }
@@ -139,7 +133,7 @@ AUTH_USER_MODEL = "users.User"
 # https://docs.djangoproject.com/en/4.2/topics/i18n/
 
 LANGUAGE_CODE = "en-us"
-TIME_ZONE = "UTC"
+TIME_ZONE = "Africa/Lagos"
 USE_I18N = True
 USE_TZ = True
 
@@ -203,43 +197,20 @@ CORS_ALLOWED_METHODS = [
 ]
 
 # Email configuration
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+# In development, emails are printed to the console instead of being sent
+EMAIL_BACKEND = (
+    "django.core.mail.backends.console.EmailBackend"
+    if DEBUG
+    else "django.core.mail.backends.smtp.EmailBackend"
+)
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", 587))
 EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True").lower() == "true"
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD")
 
-# Google Maps API Key
-GOOGLE_MAPS_API_KEY = os.environ.get("GOOGLE_MAPS_API_KEY", "")
-
-# Mapbox configuration
-# Backend admin templates use Mapbox GL JS; set your token/style via environment or here for dev.
-MAPBOX_ACCESS_TOKEN = os.environ.get(
-    "MAPBOX_ACCESS_TOKEN",
-    "pk.eyJ1IjoiZXJpdGVyaWEiLCJhIjoiY2xmOHRvZHBhMWk0bzNzbzRhcjR5cTlsMCJ9.7H3nPJvvQf73TUsuFk-bIw",
-)
-# Default to a standard Mapbox style; override via env if you prefer a custom style
-MAPBOX_STYLE = os.environ.get("MAPBOX_STYLE", "mapbox://styles/mapbox/streets-v12")
-
-# Redis cache
-CACHES = {
-    "default": {
-        "BACKEND": "django_redis.cache.RedisCache",
-        "LOCATION": os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0"),
-        "OPTIONS": {
-            "CLIENT_CLASS": "django_redis.client.DefaultClient",
-        },
-    }
-}
-
-# Celery settings
-CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://127.0.0.1:6379/1")
-CELERY_RESULT_BACKEND = os.environ.get("CELERY_BROKER_URL", "redis://127.0.0.1:6379/1")
-CELERY_ACCEPT_CONTENT = ["application/json"]
-CELERY_TASK_SERIALIZER = "json"
-CELERY_RESULT_SERIALIZER = "json"
-CELERY_TIMEZONE = TIME_ZONE
+# The map page in the admin. Get a free token at https://account.mapbox.com/
+MAPBOX_ACCESS_TOKEN = os.environ.get("MAPBOX_ACCESS_TOKEN", "")
 
 # JWT settings
 SIMPLE_JWT = {
@@ -254,6 +225,6 @@ DJOSER = {
     "PASSWORD_RESET_CONFIRM_URL": "password/reset/confirm/{uid}/{token}",
     "USERNAME_RESET_CONFIRM_URL": "username/reset/confirm/{uid}/{token}",
     "ACTIVATION_URL": "activate/{uid}/{token}",
-    "SEND_ACTIVATION_EMAIL": True,
+    "SEND_ACTIVATION_EMAIL": False,
     "SERIALIZERS": {},
 }

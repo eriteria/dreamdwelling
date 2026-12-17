@@ -3,7 +3,6 @@ Models for user favorites and saved searches.
 """
 
 from django.db import models
-from django.contrib.postgres.fields import JSONField
 from users.models import User
 from properties.models import Property
 

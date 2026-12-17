@@ -15,6 +15,8 @@ class UserManager(BaseUserManager):
         if not email:
             raise ValueError(_("The Email must be set"))
         email = self.normalize_email(email)
+        # People sign in with their email; the username only has to be unique
+        extra_fields.setdefault("username", email)
         user = self.model(email=email, **extra_fields)
         user.set_password(password)
         user.save()
@@ -31,10 +33,6 @@ class UserManager(BaseUserManager):
         if extra_fields.get("is_superuser") is not True:
             raise ValueError(_("Superuser must have is_superuser=True."))
 
-        # If username is not provided, use email as username
-        if "username" not in extra_fields:
-            extra_fields["username"] = email
-
         return self.create_user(email, password, **extra_fields)
 
 
@@ -42,7 +40,7 @@ class User(AbstractUser):
     """Custom user model that uses email as the unique identifier."""
 
     USERNAME_FIELD = "email"
-    REQUIRED_FIELDS = ["username", "first_name", "last_name"]
+    REQUIRED_FIELDS = ["first_name", "last_name"]
 
     email = models.EmailField(_("email address"), unique=True)
     phone_number = models.CharField(_("phone number"), max_length=15, blank=True)
@@ -74,7 +72,7 @@ class UserAddress(models.Model):
     city = models.CharField(max_length=100)
     state = models.CharField(max_length=100)
     zip_code = models.CharField(max_length=20)
-    country = models.CharField(max_length=100, default="United States")
+    country = models.CharField(max_length=100, default="Nigeria")
     is_default = models.BooleanField(default=False)
 
     def __str__(self):

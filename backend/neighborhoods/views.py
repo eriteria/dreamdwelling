@@ -24,7 +24,7 @@ from .serializers import (
 class NeighborhoodViewSet(viewsets.ReadOnlyModelViewSet):
     """API endpoint for neighborhoods."""
 
-    queryset = Neighborhood.objects.all()
+    queryset = Neighborhood.objects.order_by("name")
     permission_classes = [permissions.AllowAny]
 
     def get_serializer_class(self):
@@ -76,7 +76,7 @@ class SchoolViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         """Return schools, optionally filtered by neighborhood."""
-        queryset = School.objects.all()
+        queryset = School.objects.order_by("name")
         neighborhood_id = self.request.query_params.get("neighborhood")
         if neighborhood_id:
             queryset = queryset.filter(neighborhood_id=neighborhood_id)
@@ -91,7 +91,7 @@ class PointOfInterestViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         """Return points of interest, optionally filtered by neighborhood and category."""
-        queryset = PointOfInterest.objects.all()
+        queryset = PointOfInterest.objects.order_by("name")
 
         neighborhood_id = self.request.query_params.get("neighborhood")
         if neighborhood_id:

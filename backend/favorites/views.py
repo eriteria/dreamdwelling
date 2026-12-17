@@ -22,7 +22,7 @@ class FavoriteViewSet(viewsets.ModelViewSet):
         # Handle anonymous users during schema generation
         if getattr(self, "swagger_fake_view", False):
             return Favorite.objects.none()
-        return Favorite.objects.filter(user=self.request.user)
+        return Favorite.objects.filter(user=self.request.user).order_by("-id")
 
     def create(self, request, *args, **kwargs):
         """Add a property to favorites."""

@@ -2,7 +2,7 @@
 User views for DreamDwelling.
 """
 
-from rest_framework import viewsets, permissions, status
+from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
@@ -10,8 +10,13 @@ from .models import User, UserAddress
 from .serializers import UserSerializer, UserAddressSerializer
 
 
-class UserViewSet(viewsets.ModelViewSet):
-    """API endpoint that allows users to be viewed or edited."""
+class UserViewSet(
+    mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin,
+    mixins.ListModelMixin,
+    viewsets.GenericViewSet,
+):
+    """View or edit your own account. Accounts are created through /api/auth/users/."""
     
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated]

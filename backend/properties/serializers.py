@@ -13,7 +13,13 @@ from .models import (
     PropertyReview,
     OpenHouse,
 )
-from users.serializers import UserSerializer
+from users.serializers import AgentSerializer
+
+
+def absolute_url(context, url):
+    """Turn a media path into a full address; leave full addresses as they are."""
+    request = context.get("request")
+    return request.build_absolute_uri(url) if request else url
 
 
 class FeatureSerializer(serializers.ModelSerializer):
@@ -42,17 +48,7 @@ class PropertyImageSerializer(serializers.ModelSerializer):
         fields = ["id", "image", "caption", "is_primary", "order"]
 
     def get_image(self, obj):
-        """Return the image URL, handling both local files and external URLs."""
-        if obj.image:
-            # If it's already a full URL (starts with http), return as-is
-            if str(obj.image).startswith(("http://", "https://")):
-                return str(obj.image)
-            # Otherwise, build the full URL for local files
-            request = self.context.get("request")
-            if request:
-                return request.build_absolute_uri(obj.image.url)
-            return obj.image.url
-        return None
+        return absolute_url(self.context, obj.url) if obj.image else None
 
 
 class PropertyDocumentSerializer(serializers.ModelSerializer):
@@ -66,7 +62,7 @@ class PropertyDocumentSerializer(serializers.ModelSerializer):
 class PropertyReviewSerializer(serializers.ModelSerializer):
     """Serializer for property reviews."""
 
-    user = UserSerializer(read_only=True)
+    user = AgentSerializer(read_only=True)
 
     class Meta:
         model = PropertyReview
@@ -77,7 +73,7 @@ class PropertyReviewSerializer(serializers.ModelSerializer):
 class OpenHouseSerializer(serializers.ModelSerializer):
     """Serializer for open house events."""
 
-    hosted_by = UserSerializer(read_only=True)
+    hosted_by = AgentSerializer(read_only=True)
 
     class Meta:
         model = OpenHouse
@@ -102,6 +98,7 @@ class PropertyListSerializer(GeoFeatureModelSerializer):
             "id",
             "title",
             "address_line1",
+            "address_line2",
             "city",
             "state",
             "zip_code",
@@ -121,25 +118,8 @@ class PropertyListSerializer(GeoFeatureModelSerializer):
         ]
 
     def get_primary_image(self, obj):
-        """Get the primary image URL for the property."""
-        primary = obj.images.filter(is_primary=True).first()
-        if primary:
-            # If it's already a full URL (starts with http), return as-is
-            if str(primary.image).startswith(("http://", "https://")):
-                return str(primary.image)
-            # Otherwise, build the full URL for local files
-            return self.context["request"].build_absolute_uri(primary.image.url)
-
-        # If no primary image, get the first one
-        first_image = obj.images.first()
-        if first_image:
-            # If it's already a full URL (starts with http), return as-is
-            if str(first_image.image).startswith(("http://", "https://")):
-                return str(first_image.image)
-            # Otherwise, build the full URL for local files
-            return self.context["request"].build_absolute_uri(first_image.image.url)
-
-        return None
+        image = obj.primary_image
+        return absolute_url(self.context, image.url) if image else None
 
 
 class PropertyDetailSerializer(GeoFeatureModelSerializer):
@@ -151,7 +131,7 @@ class PropertyDetailSerializer(GeoFeatureModelSerializer):
     open_houses = OpenHouseSerializer(many=True, read_only=True)
     features = FeatureSerializer(many=True, read_only=True)
     property_type = PropertyTypeSerializer(read_only=True)
-    listed_by = UserSerializer(read_only=True)
+    listed_by = AgentSerializer(read_only=True)
 
     class Meta:
         model = Property

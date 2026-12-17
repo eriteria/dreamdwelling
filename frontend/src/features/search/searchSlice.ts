@@ -4,12 +4,10 @@ import axios from "axios";
 // Types
 export interface SearchLocation {
   display: string;
-  city: string;
-  state: string;
-  zip_code: string;
 }
 
 export interface SearchFilters {
+  search?: string;
   city?: string;
   state?: string;
   zip_code?: string;

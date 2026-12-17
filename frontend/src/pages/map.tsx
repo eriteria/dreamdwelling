@@ -1,19 +1,21 @@
-import { useEffect, useState } from "react";
-import { useRouter } from "next/router";
+import { useState } from "react";
 import Head from "next/head";
 import Layout from "@/components/Layout";
 import PropertyMapMapbox from "@/components/PropertyMapMapbox";
 import { usePropertiesMap } from "@/hooks/usePropertiesMap";
+import { usePropertyTypes } from "@/hooks/usePropertyTypes";
+import { formatPrice } from "@/lib/format";
+import { STATUS_COLORS } from "@/lib/statusColors";
 
 export default function MapPage() {
-  const router = useRouter();
+  const propertyTypes = usePropertyTypes();
   const [filters, setFilters] = useState({
-    location: "",
-    propertyType: "",
-    minPrice: "",
-    maxPrice: "",
-    bedrooms: "",
-    bathrooms: "",
+    search: "",
+    property_type: "",
+    min_price: "",
+    max_price: "",
+    min_bedrooms: "",
+    min_bathrooms: "",
   });
 
   const { properties, loading, error } = usePropertiesMap({ filters });
@@ -27,14 +29,22 @@ export default function MapPage() {
 
   const clearFilters = () => {
     setFilters({
-      location: "",
-      propertyType: "",
-      minPrice: "",
-      maxPrice: "",
-      bedrooms: "",
-      bathrooms: "",
+      search: "",
+      property_type: "",
+      min_price: "",
+      max_price: "",
+      min_bedrooms: "",
+      min_bathrooms: "",
     });
   };
+
+  // Rents are per year, so they are left out of the average
+  const salePrices = properties
+    .filter((p) => p.listing_type === "sale")
+    .map((p) => p.price);
+  const averageSalePrice = salePrices.length
+    ? Math.round(salePrices.reduce((a, b) => a + b, 0) / salePrices.length)
+    : null;
 
   return (
     <Layout>
@@ -48,38 +58,24 @@ export default function MapPage() {
 
       <div className="bg-gray-50 dark:bg-gray-900 min-h-screen transition-colors duration-300">
         <div className="container mx-auto px-4 py-8">
-          {/* Header Section */}
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 mb-6 transition-colors duration-300">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-              <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white transition-colors duration-300">
-                  Property Map
-                </h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-2 transition-colors duration-300">
-                  Discover properties in your area with our interactive map
-                </p>
-              </div>
-            </div>
-          </div>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-6 transition-colors duration-300">
+            Homes on the map
+          </h1>
 
           {/* Filters Section */}
           <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 mb-6 transition-colors duration-300">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 transition-colors duration-300">
-              Filters
-            </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-              {/* Map engine selector removed; Mapbox is enforced */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   Location
                 </label>
                 <input
                   type="text"
-                  value={filters.location}
+                  value={filters.search}
                   onChange={(e) =>
-                    handleFilterChange("location", e.target.value)
+                    handleFilterChange("search", e.target.value)
                   }
-                  placeholder="City, State, or ZIP"
+                  placeholder="City or area"
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-300"
                 />
               </div>
@@ -89,17 +85,18 @@ export default function MapPage() {
                   Property Type
                 </label>
                 <select
-                  value={filters.propertyType}
+                  value={filters.property_type}
                   onChange={(e) =>
-                    handleFilterChange("propertyType", e.target.value)
+                    handleFilterChange("property_type", e.target.value)
                   }
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-300"
                 >
                   <option value="">All Types</option>
-                  <option value="house">House</option>
-                  <option value="apartment">Apartment</option>
-                  <option value="condo">Condo</option>
-                  <option value="townhouse">Townhouse</option>
+                  {propertyTypes.map((type) => (
+                    <option key={type.id} value={type.id}>
+                      {type.name}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -109,11 +106,11 @@ export default function MapPage() {
                 </label>
                 <input
                   type="number"
-                  value={filters.minPrice}
+                  value={filters.min_price}
                   onChange={(e) =>
-                    handleFilterChange("minPrice", e.target.value)
+                    handleFilterChange("min_price", e.target.value)
                   }
-                  placeholder="$0"
+                  placeholder="₦0"
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-300"
                 />
               </div>
@@ -124,9 +121,9 @@ export default function MapPage() {
                 </label>
                 <input
                   type="number"
-                  value={filters.maxPrice}
+                  value={filters.max_price}
                   onChange={(e) =>
-                    handleFilterChange("maxPrice", e.target.value)
+                    handleFilterChange("max_price", e.target.value)
                   }
                   placeholder="No limit"
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-300"
@@ -138,9 +135,9 @@ export default function MapPage() {
                   Bedrooms
                 </label>
                 <select
-                  value={filters.bedrooms}
+                  value={filters.min_bedrooms}
                   onChange={(e) =>
-                    handleFilterChange("bedrooms", e.target.value)
+                    handleFilterChange("min_bedrooms", e.target.value)
                   }
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-300"
                 >
@@ -158,9 +155,9 @@ export default function MapPage() {
                   Bathrooms
                 </label>
                 <select
-                  value={filters.bathrooms}
+                  value={filters.min_bathrooms}
                   onChange={(e) =>
-                    handleFilterChange("bathrooms", e.target.value)
+                    handleFilterChange("min_bathrooms", e.target.value)
                   }
                   className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-300"
                 >
@@ -183,25 +180,10 @@ export default function MapPage() {
               <div className="text-sm text-gray-600 dark:text-gray-400">
                 {loading
                   ? "Loading..."
-                  : `${properties.length} properties found`}
+                  : `${properties.length} homes found`}
               </div>
             </div>
 
-            {/* Debug Section - Remove in production */}
-            <div className="mt-4 p-3 bg-gray-100 dark:bg-gray-700 rounded text-sm">
-              <p>
-                <strong>Debug Info:</strong>
-              </p>
-              <p>Loading: {loading.toString()}</p>
-              <p>Error: {error || "None"}</p>
-              <p>Properties count: {properties.length}</p>
-              <p>
-                API URL: {process.env.NEXT_PUBLIC_API_URL}/properties/map_data/
-              </p>
-              {properties.length > 0 && (
-                <p>Sample property: {JSON.stringify(properties[0], null, 2)}</p>
-              )}
-            </div>
           </div>
 
           {/* Map Section */}
@@ -255,10 +237,23 @@ export default function MapPage() {
               </div>
             ) : (
               <div style={{ height: "600px" }}>
-                <PropertyMapMapbox properties={properties} />
+                <PropertyMapMapbox properties={properties} height="600px" />
               </div>
             )}
           </div>
+
+          {/* What the pin colors mean */}
+          <ul className="flex flex-wrap gap-6 mt-4 text-sm text-gray-600 dark:text-gray-400">
+            {Object.entries(STATUS_COLORS).map(([status, color]) => (
+              <li key={status} className="flex items-center capitalize">
+                <span
+                  className="w-3 h-3 rounded-full mr-2"
+                  style={{ background: color }}
+                />
+                {status}
+              </li>
+            ))}
+          </ul>
 
           {/* Property Statistics */}
           {!loading && !error && properties.length > 0 && (
@@ -272,21 +267,17 @@ export default function MapPage() {
                     {properties.length}
                   </div>
                   <div className="text-sm text-gray-600 dark:text-gray-400">
-                    Total Properties
+                    Homes found
                   </div>
                 </div>
                 <div className="text-center">
                   <div className="text-2xl font-bold text-green-600 dark:text-green-400">
-                    $
-                    {properties.length > 0
-                      ? Math.round(
-                          properties.reduce((sum, p) => sum + p.price, 0) /
-                            properties.length
-                        ).toLocaleString()
-                      : 0}
+                    {averageSalePrice
+                      ? formatPrice(averageSalePrice)
+                      : "-"}
                   </div>
                   <div className="text-sm text-gray-600 dark:text-gray-400">
-                    Average Price
+                    Average sale price
                   </div>
                 </div>
                 <div className="text-center">
@@ -294,39 +285,12 @@ export default function MapPage() {
                     {properties.filter((p) => p.status === "available").length}
                   </div>
                   <div className="text-sm text-gray-600 dark:text-gray-400">
-                    Available Now
+                    Available now
                   </div>
                 </div>
               </div>
             </div>
           )}
-
-          {/* Map Legend */}
-          <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 mt-6 transition-colors duration-300">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 transition-colors duration-300">
-              Map Legend
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="flex items-center">
-                <div className="w-4 h-4 bg-blue-500 rounded-full mr-2"></div>
-                <span className="text-sm text-gray-600 dark:text-gray-400">
-                  Available Properties
-                </span>
-              </div>
-              <div className="flex items-center">
-                <div className="w-4 h-4 bg-yellow-500 rounded-full mr-2"></div>
-                <span className="text-sm text-gray-600 dark:text-gray-400">
-                  Pending Properties
-                </span>
-              </div>
-              <div className="flex items-center">
-                <div className="w-4 h-4 bg-red-500 rounded-full mr-2"></div>
-                <span className="text-sm text-gray-600 dark:text-gray-400">
-                  Sold Properties
-                </span>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
     </Layout>

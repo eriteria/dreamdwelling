@@ -11,7 +11,6 @@ export default function LoginPage() {
     email: "",
     password: "",
   });
-  const [rememberMe, setRememberMe] = useState(false);
 
   const dispatch = useAppDispatch();
   const router = useRouter();
@@ -102,12 +101,6 @@ export default function LoginPage() {
                 >
                   Password
                 </label>
-                <Link
-                  href="/forgot-password"
-                  className="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 transition-colors duration-300"
-                >
-                  Forgot password?
-                </Link>
               </div>
               <input
                 id="password"
@@ -119,25 +112,6 @@ export default function LoginPage() {
                 className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-gray-700 text-gray-900 dark:text-white transition-colors duration-300"
                 placeholder="Your password"
               />
-            </div>
-
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center">
-                <input
-                  id="remember-me"
-                  name="remember-me"
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={() => setRememberMe(!rememberMe)}
-                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 transition-colors duration-300"
-                />
-                <label
-                  htmlFor="remember-me"
-                  className="ml-2 block text-sm text-gray-700 dark:text-gray-300 transition-colors duration-300"
-                >
-                  Remember me
-                </label>
-              </div>
             </div>
 
             <button

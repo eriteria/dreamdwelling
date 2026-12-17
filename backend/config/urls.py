@@ -16,7 +16,6 @@ schema_view = get_schema_view(
         title="DreamDwelling API",
         default_version="v1",
         description="API for DreamDwelling real estate platform",
-        contact=openapi.Contact(email="support@dreamdwelling.com"),
         license=openapi.License(name="MIT License"),
     ),
     public=True,

@@ -2,6 +2,9 @@
 Views for market analytics and trends.
 """
 
+from decimal import Decimal
+
+from django.utils import timezone
 from rest_framework import viewsets, permissions, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -120,13 +123,13 @@ class PropertyValuationViewSet(viewsets.ModelViewSet):
             year_built = serializer.validated_data.get('year_built', 2000)
             
             # Very simplified estimation
-            base_value = square_feet * 200  # $200 per sq ft
-            bedroom_value = bedrooms * 15000  # $15k per bedroom
-            bathroom_value = bathrooms * 10000  # $10k per bathroom
-            age_adjustment = (2023 - year_built) * -500  # -$500 per year of age
-            
-            estimated_value = max(base_value + bedroom_value + bathroom_value + age_adjustment, 50000)
-            estimated_rent = estimated_value * 0.005  # 0.5% of value for monthly rent
+            base_value = square_feet * 50_000  # naira
+            bedroom_value = bedrooms * 5_000_000
+            bathroom_value = bathrooms * 2_000_000
+            age_adjustment = (timezone.now().year - year_built) * -200_000
+
+            estimated_value = max(base_value + bedroom_value + bathroom_value + age_adjustment, 5_000_000)
+            estimated_rent = estimated_value * Decimal("0.04")  # for a year
             
             # Create the valuation
             instance = serializer.save(

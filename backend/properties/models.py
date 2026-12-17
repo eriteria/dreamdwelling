@@ -2,6 +2,8 @@
 Models for property listings in DreamDwelling.
 """
 
+import builtins
+
 from django.db import models
 from django.contrib.gis.db import models as gis_models
 from users.models import User
@@ -66,7 +68,7 @@ class Property(models.Model):
     city = models.CharField(max_length=100)
     state = models.CharField(max_length=100)
     zip_code = models.CharField(max_length=20)
-    country = models.CharField(max_length=100, default="United States")
+    country = models.CharField(max_length=100, default="Nigeria")
     # Restored GIS PointField for spatial functionality
     location = gis_models.PointField(null=True, blank=True)
     # Keep these fields for compatibility with existing data
@@ -139,6 +141,12 @@ class Property(models.Model):
 
         super().save(*args, **kwargs)
 
+    @property
+    def primary_image(self):
+        """The main photo, or the first one. Uses prefetched images when there are any."""
+        images = list(self.images.all())
+        return next((i for i in images if i.is_primary), images[0] if images else None)
+
     def get_full_address(self):
         """Return the full formatted address."""
         address_parts = [self.address_line1]
@@ -158,6 +166,12 @@ class PropertyImage(models.Model):
     caption = models.CharField(max_length=255, blank=True)
     is_primary = models.BooleanField(default=False)
     order = models.PositiveSmallIntegerField(default=0)
+
+    @builtins.property  # the field above is also called property
+    def url(self):
+        """The image address: sample data links to photos hosted elsewhere."""
+        name = str(self.image)
+        return name if name.startswith(("http://", "https://")) else self.image.url
 
     class Meta:
         ordering = ["order", "id"]

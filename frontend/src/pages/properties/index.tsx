@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useRouter } from "next/router";
 import Head from "next/head";
 import dynamic from "next/dynamic";
 import Layout from "@/components/Layout";
@@ -31,10 +30,13 @@ const PropertyMapMapbox = dynamic(
 const transformPropertyForMap = (property: any) => ({
   id: property.id,
   title: property.title,
-  price: property.price,
+  price: Number(property.price),
   latitude: property.location?.coordinates?.[1] || 0,
   longitude: property.location?.coordinates?.[0] || 0,
-  address: `${property.address_line1}, ${property.city}, ${property.state}`,
+  address_line1: property.address_line1,
+  address_line2: property.address_line2,
+  city: property.city,
+  state: property.state,
   property_type: property.property_type_name,
   bedrooms: property.bedrooms,
   bathrooms: property.bathrooms,
@@ -44,13 +46,31 @@ const transformPropertyForMap = (property: any) => ({
   status: property.status,
 });
 
+// Get the API ordering parameter based on the sort option
+function getSortOrdering(sort: string) {
+  switch (sort) {
+    case "price_low":
+      return "price";
+    case "price_high":
+      return "-price";
+    case "newest":
+      return "-created_at";
+    case "oldest":
+      return "created_at";
+    default:
+      return "-created_at";
+  }
+}
+
 export default function PropertiesPage() {
-  const router = useRouter();
   const dispatch = useAppDispatch();
   const {
     properties = [],
     isLoading,
     error,
+    totalCount,
+    page,
+    hasMore,
   } = useAppSelector((state) => state.properties);
   const { filters } = useAppSelector((state) => state.search);
 
@@ -58,31 +78,21 @@ export default function PropertiesPage() {
   const [sortBy, setSortBy] = useState("newest");
 
   // Fetch properties when filters or sort option changes
-  useEffect(() => {
-    const fetchParams = {
-      filters: {
-        ...filters,
-        ordering: getSortOrdering(sortBy),
-      },
-    };
-    dispatch(fetchProperties(fetchParams));
-  }, [dispatch, filters, sortBy]);
+  const fetchPage = (nextPage: number) =>
+    dispatch(
+      fetchProperties({
+        page: nextPage,
+        filters: { ...filters, ordering: getSortOrdering(sortBy) },
+      })
+    );
 
-  // Get the API ordering parameter based on the sort option
-  const getSortOrdering = (sort: string) => {
-    switch (sort) {
-      case "price_low":
-        return "price";
-      case "price_high":
-        return "-price";
-      case "newest":
-        return "-created_at";
-      case "oldest":
-        return "created_at";
-      default:
-        return "-created_at";
-    }
-  };
+  useEffect(() => {
+    dispatch(
+      fetchProperties({
+        filters: { ...filters, ordering: getSortOrdering(sortBy) },
+      })
+    );
+  }, [dispatch, filters, sortBy]);
 
   return (
     <Layout>
@@ -113,8 +123,8 @@ export default function PropertiesPage() {
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
               <p className="text-gray-600 dark:text-gray-400 mb-4 sm:mb-0 transition-colors duration-300">
                 Showing{" "}
-                <span className="font-semibold">{properties?.length || 0}</span>{" "}
-                properties
+                <span className="font-semibold">{properties?.length || 0}</span> of{" "}
+                {totalCount} homes
               </p>
 
               <div className="flex items-center space-x-4">
@@ -201,7 +211,7 @@ export default function PropertiesPage() {
             </div>
 
             {/* Properties Grid/List */}
-            {isLoading ? (
+            {isLoading && properties.length === 0 ? (
               <div className="flex justify-center items-center min-h-[300px]">
                 <div className="spinner-border text-blue-600" role="status">
                   <span className="sr-only">Loading...</span>
@@ -243,6 +253,17 @@ export default function PropertiesPage() {
                       priority={idx === 0}
                     />
                   ))}
+              </div>
+            )}
+            {hasMore && (
+              <div className="mt-8 text-center">
+                <button
+                  onClick={() => fetchPage(page + 1)}
+                  disabled={isLoading}
+                  className="px-6 py-3 rounded-md bg-blue-600 text-white font-medium hover:bg-blue-700 disabled:opacity-60"
+                >
+                  {isLoading ? "Loading..." : "Show more homes"}
+                </button>
               </div>
             )}
           </main>

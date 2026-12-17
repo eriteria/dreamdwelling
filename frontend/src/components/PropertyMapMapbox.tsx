@@ -9,6 +9,7 @@ import Map, { MapRef, Marker, Popup, NavigationControl } from "react-map-gl";
 import mapboxgl from "mapbox-gl"; // Needed for LngLatBounds type/ctor
 import "mapbox-gl/dist/mapbox-gl.css";
 import { PopupCard } from "@/components/PopupCard";
+import { STATUS_COLORS } from "@/lib/statusColors";
 
 interface Property {
   id: number;
@@ -16,7 +17,10 @@ interface Property {
   price: number;
   latitude: number;
   longitude: number;
-  address: string;
+  address_line1: string;
+  address_line2?: string;
+  city: string;
+  state: string;
   property_type: string;
   bedrooms: number;
   bathrooms: number;
@@ -37,8 +41,8 @@ interface PropertyMapMapboxProps {
 
 export default function PropertyMapMapbox({
   properties,
-  center = [39.8283, -98.5795],
-  zoom = 4,
+  center = [9.082, 8.6753], // Nigeria
+  zoom = 5,
   height = "400px",
   onPropertyClick,
   selectedPropertyId,
@@ -110,8 +114,7 @@ export default function PropertyMapMapbox({
         <div className="text-yellow-700 dark:text-yellow-300 text-center p-4">
           <p className="font-medium">Mapbox token missing</p>
           <p className="text-sm">
-            Set NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN in your environment to use the
-            Mapbox map.
+            Add your Mapbox token as described in the README to see the map.
           </p>
         </div>
       </div>
@@ -122,26 +125,7 @@ export default function PropertyMapMapbox({
     <div className="rounded-lg overflow-hidden shadow-lg" style={{ height }}>
       <Map
         ref={mapRef}
-        onLoad={() => {
-          setReady(true);
-          // Workaround for Mapbox GL fog-related runtime errors in some versions/styles
-          try {
-            const map = mapRef.current?.getMap?.();
-            if (map && typeof (map as any).setFog === "function") {
-              // Ensure fog object exists to avoid internal accesses to undefined
-              (map as any).setFog({});
-            }
-          } catch {}
-        }}
-        // Set fog as early as possible when style data is available
-        onStyleData={() => {
-          try {
-            const map = mapRef.current?.getMap?.();
-            if (map && typeof (map as any).setFog === "function") {
-              (map as any).setFog({});
-            }
-          } catch {}
-        }}
+        onLoad={() => setReady(true)}
         mapboxAccessToken={token}
         initialViewState={{ longitude: center[1], latitude: center[0], zoom }}
         mapStyle="mapbox://styles/mapbox/streets-v12"
@@ -179,7 +163,7 @@ export default function PropertyMapMapbox({
               >
                 <path
                   d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"
-                  fill="#2563eb"
+                  fill={STATUS_COLORS[p.status] ?? STATUS_COLORS.available}
                 />
                 <circle cx="12" cy="9" r="2.5" fill="white" />
               </svg>

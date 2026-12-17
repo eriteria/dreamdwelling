@@ -7,7 +7,10 @@ interface Property {
   price: number;
   latitude: number;
   longitude: number;
-  address: string;
+  address_line1: string;
+  address_line2?: string;
+  city: string;
+  state: string;
   property_type: string;
   bedrooms: number;
   bathrooms: number;
@@ -32,8 +35,6 @@ export function usePropertiesMap({
 
   const filtersKey = JSON.stringify(filters);
 
-  // We intentionally depend on a stable stringified key to avoid reference churn
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const fetchMapData = useCallback(
     async (customFilters?: Record<string, any>) => {
       setLoading(true);
@@ -63,6 +64,8 @@ export function usePropertiesMap({
         setLoading(false);
       }
     },
+    // The filters as text, because a new object on every render would fetch forever
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [filtersKey]
   );
 
