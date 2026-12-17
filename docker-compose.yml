@@ -1,0 +1,54 @@
+# Runs the whole project on your own computer, with sample homes.
+# For development only: debug is on and the password is in this file.
+name: dreamdwelling
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: dreamdwelling
+      POSTGRES_USER: dreamdwelling
+      POSTGRES_PASSWORD: dreamdwelling
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP, because the database restarts once while it is being set up
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U dreamdwelling"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: backend
+    command: sh -c "python manage.py migrate && python manage.py seed_demo && python manage.py runserver 0.0.0.0:8000"
+    environment:
+      DEBUG: "True"
+      MAPBOX_ACCESS_TOKEN: ${MAPBOX_ACCESS_TOKEN:-}
+      DATABASE_HOST: db
+      DATABASE_NAME: dreamdwelling
+      DATABASE_USER: dreamdwelling
+      DATABASE_PASSWORD: dreamdwelling
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/properties/types/')"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  web:
+    build:
+      context: frontend
+      args:
+        NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN: ${MAPBOX_ACCESS_TOKEN:-}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  db:

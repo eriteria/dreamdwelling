@@ -1,291 +1,125 @@
-# 🏠 DreamDwelling - Modern Real Estate Platform
+# DreamDwelling
 
-A full-stack real estate application with GIS capabilities, featuring property listings, interactive maps, user authentication, and advanced search functionality.
+A real-estate website for Nigeria, where you look for homes on a map. Django and PostGIS answer questions like "which homes are within
+5 km of here?", and a Next.js website shows the results.
 
-![DreamDwelling](https://img.shields.io/badge/Real%20Estate-Platform-blue?style=for-the-badge)
-![Django](https://img.shields.io/badge/Django-5.2.5-green?style=for-the-badge&logo=django)
-![Next.js](https://img.shields.io/badge/Next.js-14.0.3-black?style=for-the-badge&logo=next.js)
-![PostGIS](https://img.shields.io/badge/PostGIS-Enabled-orange?style=for-the-badge)
+[![CI](https://github.com/eriteria/dreamdwelling/actions/workflows/ci.yml/badge.svg)](https://github.com/eriteria/dreamdwelling/actions/workflows/ci.yml)
 
-## ✨ Features
+![Homes on a map, with one selected](docs/images/map.png)
 
-### 🔐 **Authentication & User Management**
+| Search | Home details |
+| --- | --- |
+| ![The list of homes with filters](docs/images/homes.png) | ![One home, with photos and a map](docs/images/details.png) |
 
-- Modern user profile dropdown with avatar support
-- JWT-based authentication with automatic token refresh
-- Comprehensive user dashboard and settings
-- Profile management with image upload support
+## What it does
 
-### 🗺️ **GIS & Mapping**
+- **Map:** see every home on a map, filter by place, price, type and rooms, and open a home from its marker
+- **Search:** suggestions as you type a place, filters, sorting, and a grid, list or map view
+- **Distance search:** the API finds homes within a radius and puts the nearest first
+- **Accounts:** sign up, sign in and save homes
+- **Admin:** manage homes, photos and open houses, with a map of all listings
+- **Dark mode**, and a layout that works on a phone
 
-- PostGIS spatial database integration
-- Interactive property maps
-- Location-based property search
-- Neighborhood analytics and insights
+The homes and people are made up. The streets are real, so every pin is in a place where people live.
 
-### 🏘️ **Property Management**
+## Run it
 
-- Advanced property listings with detailed information
-- Image galleries and virtual tours
-- Favorites system for saved properties
-- Agent-specific property management tools
-
-### 🔍 **Search & Discovery**
-
-- Advanced search filters (price, location, type, etc.)
-- Map-based property discovery
-- Neighborhood exploration tools
-- Real-time search suggestions
-
-### 📱 **Modern UI/UX**
-
-- Responsive design for all devices
-- Professional interface following Apple design principles
-- Smooth animations and transitions
-- Accessibility-compliant components
-
-## 🛠️ Tech Stack
-
-### **Backend**
-
-- **Django 5.2.5** - Python web framework
-- **PostGIS** - Spatial database extension for PostgreSQL
-- **Django REST Framework** - API development
-- **Djoser** - Authentication endpoints
-- **JWT Authentication** - Secure token-based auth
-- **Swagger/OpenAPI** - API documentation
-
-### **Frontend**
-
-- **Next.js 14.0.3** - React framework with Pages Router
-- **TypeScript** - Type-safe JavaScript
-- **Tailwind CSS** - Utility-first CSS framework
-- **Redux Toolkit** - State management
-- **Axios** - HTTP client for API calls
-
-### **Database & Infrastructure**
-
-- **PostgreSQL** with **PostGIS** extension
-- **Cookie-based** session management
-- **CORS** enabled for cross-origin requests
-
-## 🚀 Quick Start
-
-### **Prerequisites**
-
-- Python 3.11+
-- Node.js 18+
-- PostgreSQL with PostGIS extension
-- Git
-
-### **1. Clone the Repository**
+You need [Docker](https://docs.docker.com/get-started/get-docker/).
 
 ```bash
 git clone https://github.com/eriteria/dreamdwelling.git
 cd dreamdwelling
+cp .env.example .env
+docker compose up --build
 ```
 
-### **2. Backend Setup**
+For the maps, get a free [Mapbox](https://account.mapbox.com/) token (it starts with `pk.`) and put it in `.env` before you
+start. Everything else works without it.
+
+| What | Where |
+| --- | --- |
+| Website | http://localhost:3000 |
+| API documentation | http://localhost:8000/swagger/ |
+| Admin | http://localhost:8000/admin/ |
+
+The first start adds 101 sample homes in Lagos, Abuja, Port Harcourt, Ibadan, Enugu and Kano. Sign in with `demo@example.com` and `explore-the-map`. To use the admin, create an
+administrator:
 
 ```bash
-# Create and activate virtual environment
-python -m venv venv
-.\venv\Scripts\Activate.ps1  # Windows
-# source venv/bin/activate    # macOS/Linux
+docker compose exec api python manage.py createsuperuser
+```
 
-# Install dependencies
-pip install -r backend/requirements.txt
+`docker compose down` stops everything, and `docker compose down --volumes` also deletes the data.
 
-# Set up environment variables
-cp backend/.env.example backend/.env
-# Edit backend/.env with your database credentials
+## How it fits together
 
-# Run migrations
+```mermaid
+flowchart LR
+    B["Browser"] --> W["Website<br/>Next.js, Redux"]
+    B --> A["API<br/>Django REST"]
+    B --> M["Mapbox<br/>map tiles"]
+    A --> D["PostgreSQL<br/>with PostGIS"]
+```
+
+| Folder | What is in it |
+| --- | --- |
+| `backend/properties` | Homes, photos, reviews, open houses and the sample data |
+| `backend/search` | Distance search and place suggestions |
+| `backend/neighborhoods` | Neighborhood areas, schools and places nearby |
+| `backend/favorites`, `backend/users`, `backend/analytics` | Saved homes, accounts, market data |
+| `frontend/src/pages` | The pages of the website |
+| `frontend/src/features` | Redux state, and the calls to the API |
+
+Example: homes under ₦100 million within 5 km of Yaba, Lagos, nearest first.
+
+```
+GET /api/search/properties/?lat=6.512&lng=3.379&radius=5&max_price=100000000
+```
+
+## Tests
+
+```bash
+docker compose run --rm api python manage.py test
+
+cd frontend
+npm ci
+npm test
+```
+
+GitHub Actions runs both for every pull request, along with linting, type checks and a production build.
+
+## Work on it without Docker
+
+You need Python 3.12, Node.js 22, PostgreSQL with PostGIS, and the GDAL and GEOS libraries. On Windows, GDAL comes with
+[OSGeo4W](https://trac.osgeo.org/osgeo4w/); set the two library paths in `backend/.env`.
+
+```bash
 cd backend
+python -m venv venv && source venv/bin/activate    # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env                               # then fill in your database
 python manage.py migrate
-
-# Create superuser
-python manage.py createsuperuser
-
-# Start Django server
+python manage.py seed_demo
 python manage.py runserver
 ```
 
-### **3. Frontend Setup**
-
 ```bash
-# Install dependencies
 cd frontend
-npm install
-
-# Set up environment variables
-cp .env.example .env.local
-# Edit .env.local with your API URLs
-
-# Start Next.js development server
+npm ci
+cp .env.local.example .env.local                   # then add your Mapbox token
 npm run dev
 ```
 
-### **4. Quick Development Start**
+## Not built yet
 
-Use our unified development script to start both servers:
-
-```bash
-# Windows PowerShell
-.\run-dev-unified.ps1
-
-# Alternative methods
-.\run-dev.ps1        # PowerShell version
-.\run-dev.bat        # Batch file version
-node run-dev.js      # Node.js version
-```
-
-## 📁 Project Structure
-
-```
-dreamdwelling/
-├── backend/                 # Django backend
-│   ├── config/             # Django project settings
-│   ├── users/              # User authentication & profiles
-│   ├── properties/         # Property listings management
-│   ├── neighborhoods/      # Geographic data & analytics
-│   ├── search/            # Search functionality
-│   ├── favorites/         # User favorites system
-│   ├── analytics/         # Usage analytics
-│   └── requirements.txt   # Python dependencies
-├── frontend/               # Next.js frontend
-│   ├── src/
-│   │   ├── components/    # Reusable UI components
-│   │   ├── pages/         # Next.js pages
-│   │   ├── features/      # Redux slices & API logic
-│   │   ├── app/           # App configuration & store
-│   │   └── styles/        # Global styles
-│   ├── public/            # Static assets
-│   └── package.json       # Node.js dependencies
-├── venv/                  # Python virtual environment
-├── run-dev-unified.ps1    # Development server script
-└── README.md              # Project documentation
-```
-
-## 🔧 Development Scripts
-
-- **`run-dev-unified.ps1`** - Start both backend and frontend servers
-- **`run-dev.ps1`** - PowerShell version of dev script
-- **`run-dev.bat`** - Windows batch file version
-- **`run-dev.js`** - Node.js version of dev script
-
-## 🌐 API Documentation
-
-Once the backend is running, visit:
-
-- **Swagger UI**: http://localhost:8000/swagger/
-- **ReDoc**: http://localhost:8000/redoc/
-- **Django Admin**: http://localhost:8000/admin/
-
-## 🏃‍♂️ Usage
-
-1. **Start the development servers** using the unified script
-2. **Frontend**: http://localhost:3000
-3. **Backend API**: http://localhost:8000
-4. **Create an account** or login with existing credentials
-5. **Explore properties** using the map and search features
-6. **Manage your profile** through the user dropdown menu
-
-## 🎯 Key Features Implemented
-
-### ✅ **Authentication System**
-
-- Modern user profile dropdown with avatar
-- Automatic user data loading on app startup
-- Persistent authentication across page loads
-- Secure JWT token management
-
-### ✅ **User Interface**
-
-- Professional dropdown menu with user actions
-- Responsive design for desktop and mobile
-- Loading states and smooth animations
-- Complete user page ecosystem (Dashboard, Profile, Settings)
-
-### ✅ **GIS Integration**
-
-- PostGIS spatial database for location data
-- Geographic property searches
-- Neighborhood analytics
-
-### ✅ **Development Experience**
-
-- Cross-platform development scripts
-- Unified server management
-- Comprehensive error handling
-- Git workflow with structured commits
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- **PostGIS** for spatial database capabilities
-- **Next.js** team for the excellent React framework
-- **Django** community for the robust backend framework
-- **Tailwind CSS** for the utility-first styling approach
-
-## 📞 Contact
-
-**Project Maintainer**: eriteria  
-**Repository**: https://github.com/eriteria/dreamdwelling
-
----
-
-_Built with ❤️ for modern real estate needs_
-
-### Frontend Setup
-
-```bash
-# Install dependencies
-cd frontend
-npm install
-
-# Run development server
-npm run dev
-```
-
-## Project Structure
-
-```text
-dreamdwelling/
-├── backend/                # Django project
-│   ├── config/             # Django settings
-│   ├── users/              # User management
-│   ├── properties/         # Property listings
-│   ├── search/             # Search functionality
-│   ├── favorites/          # Saved properties
-│   ├── analytics/          # Market insights
-│   ├── neighborhoods/      # Neighborhood data
-│   └── media/              # User uploaded content
-│
-├── frontend/               # React application
-│   ├── src/
-│   │   ├── components/     # Reusable UI components
-│   │   ├── pages/          # Page components
-│   │   ├── hooks/          # Custom React hooks
-│   │   ├── services/       # API services
-│   │   ├── context/        # React context providers
-│   │   └── utils/          # Utility functions
-│   └── public/             # Static assets
-│
-└── docs/                   # Documentation
-```
+- Adding and editing homes on the website (the admin and the API can do it)
+- Messages to agents and tour bookings
+- Password reset
+- Neighborhood pages (the API has the data)
+- Price estimates (the API returns a rough placeholder)
+- A production setup: Docker Compose here is for development
 
 ## License
 
-MIT
+[MIT](LICENSE). The sample photos are from [Unsplash](https://unsplash.com/license), and the street names and positions are from
+[OpenStreetMap](https://www.openstreetmap.org/copyright).
