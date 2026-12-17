@@ -1,12 +1,14 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/router";
 import { useAppDispatch, useAppSelector } from "@/app/store";
 import {
   addFavorite,
   removeFavorite,
 } from "@/features/favorites/favoritesSlice";
 import { Property } from "@/features/properties/propertiesSlice";
+import { formatAddress, formatPrice } from "@/lib/format";
 
 interface PropertyCardProps {
   property: Property;
@@ -25,36 +27,23 @@ export default function PropertyCard({
   const { isAuthenticated } = useAppSelector((state) => state.auth);
   const { favorites } = useAppSelector((state) => state.favorites);
   const dispatch = useAppDispatch();
+  const router = useRouter();
 
   const isFavorite = favorites.some((fav) => fav.id === property.id);
 
   const toggleFavorite = (e: React.MouseEvent) => {
     e.preventDefault();
-    console.log("toggleFavorite called for property:", property.id);
-    console.log("isAuthenticated:", isAuthenticated);
-    console.log("isFavorite:", isFavorite);
 
     if (!isAuthenticated) {
-      console.log("User not authenticated, should redirect to login");
-      // Redirect to login or show login modal
+      router.push("/login");
       return;
     }
 
     if (isFavorite) {
-      console.log("Removing favorite for property:", property.id);
       dispatch(removeFavorite(property.id));
     } else {
-      console.log("Adding favorite for property:", property.id);
       dispatch(addFavorite(property.id));
     }
-  };
-
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      maximumFractionDigits: 0,
-    }).format(price);
   };
 
   return (
@@ -141,15 +130,14 @@ export default function PropertyCard({
           </div>
 
           <p className="text-gray-500 dark:text-gray-400 text-sm mb-2 transition-colors duration-200">
-            {property.address_line1}, {property.city}, {property.state}{" "}
-            {property.zip_code}
+            {formatAddress(property)}
           </p>
 
           <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 mb-2 transition-colors duration-200">
             {formatPrice(property.price)}
             {property.listing_type === "rent" && (
               <span className="text-sm text-gray-500 dark:text-gray-400">
-                /month
+                /year
               </span>
             )}
           </p>
@@ -190,8 +178,8 @@ export default function PropertyCard({
                 />
               </svg>
               <span>
-                {property.bathrooms}{" "}
-                {property.bathrooms === 1 ? "bath" : "baths"}
+                {Number(property.bathrooms)}{" "}
+                {Number(property.bathrooms) === 1 ? "bath" : "baths"}
               </span>
             </div>
             <div className="flex items-center">
@@ -209,7 +197,7 @@ export default function PropertyCard({
                   d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"
                 />
               </svg>
-              <span>{property.square_feet} sqft</span>
+              <span>{property.square_feet?.toLocaleString()} sqft</span>
             </div>
           </div>
         </div>

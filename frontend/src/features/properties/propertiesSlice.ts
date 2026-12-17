@@ -25,11 +25,11 @@ export interface Property {
   lot_size?: number;
   year_built?: number;
   parking_spaces?: number;
-  property_type: number;
+  property_type: { id: number; name: string };
   property_type_name: string;
   status: "available" | "pending" | "sold" | "off_market";
   listing_type: "sale" | "rent" | "both";
-  features: number[];
+  features: { id: number; name: string; category: string }[];
   has_air_conditioning: boolean;
   has_heating: boolean;
   pets_allowed: boolean;
@@ -41,10 +41,9 @@ export interface Property {
   primary_image?: string;
   listed_by: {
     id: number;
-    email: string;
     first_name: string;
     last_name: string;
-    is_agent: boolean;
+    brokerage: string;
   };
 }
 
@@ -79,6 +78,13 @@ const initialState: PropertiesState = {
   hasMore: false,
 };
 
+// The API sends homes as GeoJSON features. Turn one into a plain object.
+export const fromFeature = (feature: any): Property => ({
+  ...feature.properties,
+  id: feature.id,
+  location: feature.geometry,
+});
+
 // Async thunks
 export const fetchProperties = createAsyncThunk(
   "properties/fetchProperties",
@@ -109,28 +115,8 @@ export const fetchProperties = createAsyncThunk(
         }/properties/?${queryParams.toString()}`
       );
 
-      // Handle GeoJSON format response
       const data = response.data;
-      let properties = [];
-
-      console.log("Properties API response:", data);
-
-      if (data.results && data.results.features) {
-        // GeoJSON format - extract properties from features
-        properties = data.results.features.map((feature: any) => {
-          return {
-            ...feature.properties,
-            id: feature.id, // ID is at the top level of the feature
-            location: feature.geometry,
-          };
-        });
-      } else if (Array.isArray(data.results)) {
-        // Standard pagination format
-        properties = data.results;
-        console.log("Using standard format, properties:", properties);
-      }
-
-      console.log("Final processed properties:", properties);
+      const properties = data.results.features.map(fromFeature);
 
       return {
         properties,
@@ -151,26 +137,10 @@ export const fetchFeaturedProperties = createAsyncThunk(
     try {
       // Featured properties based on popularity (favorites and views)
       const response = await axios.get(
-        `${process.env.NEXT_PUBLIC_API_URL}/properties/?ordering=-favorites_count,-views_count&limit=6`
+        `${process.env.NEXT_PUBLIC_API_URL}/properties/?ordering=-views_count`
       );
 
-      // Handle GeoJSON format response
-      const data = response.data;
-      let properties = [];
-
-      if (data.results && data.results.features) {
-        // GeoJSON format - extract properties from features
-        properties = data.results.features.map((feature: any) => ({
-          ...feature.properties,
-          id: feature.id, // ID is at the top level of the feature
-          location: feature.geometry,
-        }));
-      } else if (Array.isArray(data.results)) {
-        // Standard pagination format
-        properties = data.results;
-      }
-
-      return properties;
+      return response.data.results.features.map(fromFeature);
     } catch (error: any) {
       return rejectWithValue(
         error.response?.data || {
@@ -189,23 +159,9 @@ export const fetchPropertyById = createAsyncThunk(
         `${process.env.NEXT_PUBLIC_API_URL}/properties/${id}/`
       );
 
-      console.log("Property API Response:", response.data);
 
-      // Handle potential GeoJSON format
-      const data = response.data;
-      if (data.type === "Feature" && data.properties) {
-        // GeoJSON format - extract properties and add location
-        return {
-          ...data.properties,
-          id: data.id, // ID is at the top level of the feature
-          location: data.geometry,
-        };
-      }
-
-      // Standard format
-      return data;
+      return fromFeature(response.data);
     } catch (error: any) {
-      console.error("Property fetch error:", error);
       return rejectWithValue(
         error.response?.data || { detail: "Failed to fetch property" }
       );
@@ -257,7 +213,7 @@ const propertiesSlice = createSlice({
       )
       .addCase(fetchProperties.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.payload as string;
+        state.error = (action.payload as any)?.detail || "Something went wrong";
       })
       // Fetch featured properties
       .addCase(fetchFeaturedProperties.pending, (state) => {
@@ -273,7 +229,7 @@ const propertiesSlice = createSlice({
       )
       .addCase(fetchFeaturedProperties.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.payload as string;
+        state.error = (action.payload as any)?.detail || "Something went wrong";
       })
       // Fetch property by ID
       .addCase(fetchPropertyById.pending, (state) => {
@@ -289,7 +245,7 @@ const propertiesSlice = createSlice({
       )
       .addCase(fetchPropertyById.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.payload as string;
+        state.error = (action.payload as any)?.detail || "Something went wrong";
         state.property = null;
       });
   },

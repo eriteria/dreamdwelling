@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/router";
 import { useAppDispatch, useAppSelector } from "@/app/store";
+import { usePropertyTypes } from "@/hooks/usePropertyTypes";
 import {
   setFilters,
   clearFilters,
@@ -11,6 +12,7 @@ import {
 
 export default function SearchFilter() {
   const router = useRouter();
+  const propertyTypes = usePropertyTypes();
   const dispatch = useAppDispatch();
   const {
     filters,
@@ -19,7 +21,7 @@ export default function SearchFilter() {
   } = useAppSelector((state) => state.search);
 
   const [localFilters, setLocalFilters] = useState<SearchFilters>(filters);
-  const [location, setLocation] = useState("");
+  const [location, setLocation] = useState(filters.search ?? "");
   const [showLocations, setShowLocations] = useState(false);
 
   // Update local state when filters change
@@ -41,18 +43,8 @@ export default function SearchFilter() {
     setShowLocations(true);
   };
 
-  const handleLocationSelect = (loc: {
-    city: string;
-    state: string;
-    zip_code: string;
-  }) => {
-    setLocalFilters({
-      ...localFilters,
-      city: loc.city,
-      state: loc.state,
-      zip_code: loc.zip_code,
-    });
-    setLocation(`${loc.city}, ${loc.state} ${loc.zip_code}`);
+  const handleLocationSelect = (name: string) => {
+    setLocation(name);
     setShowLocations(false);
     dispatch(clearSearchLocations());
   };
@@ -75,7 +67,8 @@ export default function SearchFilter() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    dispatch(setFilters(localFilters));
+    dispatch(setFilters({ ...localFilters, search: location.trim() }));
+    setShowLocations(false);
     router.push("/properties");
   };
 
@@ -103,7 +96,7 @@ export default function SearchFilter() {
               onChange={handleLocationChange}
               onFocus={() => setShowLocations(true)}
               className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:focus:ring-blue-400 dark:focus:border-blue-400 transition-colors duration-200"
-              placeholder="City, State, or Zip Code"
+              placeholder="City or area, such as Yaba"
             />
             {showLocations && locations.length > 0 && (
               <div className="absolute z-10 w-full mt-1 bg-white dark:bg-gray-700 shadow-lg dark:shadow-gray-900/50 rounded-md overflow-y-auto max-h-60 border dark:border-gray-600">
@@ -111,7 +104,7 @@ export default function SearchFilter() {
                   <div
                     key={index}
                     className="px-4 py-2 hover:bg-blue-50 dark:hover:bg-gray-600 cursor-pointer text-gray-900 dark:text-gray-100 transition-colors duration-200"
-                    onClick={() => handleLocationSelect(loc)}
+                    onClick={() => handleLocationSelect(loc.display)}
                   >
                     {loc.display}
                   </div>
@@ -136,7 +129,7 @@ export default function SearchFilter() {
               value={localFilters.min_price || ""}
               onChange={handleFilterChange}
               className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:focus:ring-blue-400 dark:focus:border-blue-400 transition-colors duration-200"
-              placeholder="Min $"
+              placeholder="Min ₦"
             />
           </div>
           <div>
@@ -153,7 +146,7 @@ export default function SearchFilter() {
               value={localFilters.max_price || ""}
               onChange={handleFilterChange}
               className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:focus:ring-blue-400 dark:focus:border-blue-400 transition-colors duration-200"
-              placeholder="Max $"
+              placeholder="Max ₦"
             />
           </div>
         </div>
@@ -222,16 +215,11 @@ export default function SearchFilter() {
             className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500 dark:focus:ring-blue-400 dark:focus:border-blue-400 transition-colors duration-200"
           >
             <option value="">Any</option>
-            <option value="11">Single Family Home</option>
-            <option value="12">Condominium</option>
-            <option value="13">Townhouse</option>
-            <option value="14">Multi-Family</option>
-            <option value="15">Apartment</option>
-            <option value="16">Mobile Home</option>
-            <option value="17">Land</option>
-            <option value="18">Commercial</option>
-            <option value="19">Luxury Home</option>
-            <option value="20">Penthouse</option>
+            {propertyTypes.map((type) => (
+              <option key={type.id} value={type.id}>
+                {type.name}
+              </option>
+            ))}
           </select>
         </div>
 
